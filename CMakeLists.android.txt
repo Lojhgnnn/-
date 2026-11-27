@@ -1,0 +1,82 @@
+cmake_minimum_required(VERSION 3.22)
+# ============================================================================
+#  OpenHack — Android / arm64 build (NDK r29, Geode for Android)
+#  Usage (Termux):
+#     export GEODE_SDK=$HOME/geode-sdk
+#     cmake -B build-android -G Ninja \
+#           -DCMAKE_TOOLCHAIN_FILE=$ANDROID_NDK/build/cmake/android.toolchain.cmake \
+#           -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-23 \
+#           -DCMAKE_BUILD_TYPE=Release
+#     cmake --build build-android -j8
+# ============================================================================
+project(OpenHack VERSION 2.4.0 LANGUAGES C CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_VISIBILITY_PRESET hidden)
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+
+if(NOT ANDROID)
+    message(FATAL_ERROR "This file builds the Android port. Use CMakeLists.txt for desktop.")
+endif()
+
+if(NOT DEFINED ENV{GEODE_SDK})
+    message(FATAL_ERROR "GEODE_SDK is not set. Point it at a Geode SDK that ships Android support (4.x).")
+endif()
+
+configure_file(${CMAKE_CURRENT_LIST_DIR}/cmake/version.h.in ${CMAKE_BINARY_DIR}/version.h)
+
+# ---------------------------------------------------------------- sources ---
+file(GLOB_RECURSE SHARED_SRC ${CMAKE_CURRENT_LIST_DIR}/src/shared/*.cpp)
+file(GLOB_RECURSE GEODE_SRC  ${CMAKE_CURRENT_LIST_DIR}/src/geode/*.cpp)
+
+# Desktop-only translation units that must not be compiled for Android
+list(FILTER SHARED_SRC EXCLUDE REGEX "/platform/win32/")
+list(FILTER SHARED_SRC EXCLUDE REGEX "/platform/macos/")
+
+add_library(${PROJECT_NAME} INTERFACE)
+target_include_directories(${PROJECT_NAME} INTERFACE ${CMAKE_BINARY_DIR})
+
+# ------------------------------------------------------------------ imgui ---
+# imgui-cocos (Prevter) provides the GLES renderer + touch backend for Android.
+# The submodule is shared with the desktop build, the backend file differs.
+add_library(imgui STATIC
+    libs/imgui/imgui.cpp
+    libs/imgui/imgui_demo.cpp
+    libs/imgui/imgui_draw.cpp
+    libs/imgui/imgui_widgets.cpp
+    libs/imgui/imgui_tables.cpp
+    libs/imgui/backends/imgui_impl_opengl3.cpp   # supports GLES2/GLES3
+    libs/imgui/misc/cpp/imgui_stdlib.cpp
+)
+target_include_directories(imgui PUBLIC libs/imgui libs/imgui/backends)
+target_compile_definitions(imgui PUBLIC IMGUI_IMPL_OPENGL_ES3=1)
+
+# json + zephyrus are header-only / portable, keep them from the desktop tree
+add_subdirectory(libs/json)
+add_subdirectory(libs/zephyrus)
+
+add_library(external_libs INTERFACE)
+target_link_libraries(external_libs INTERFACE
+    imgui
+    nlohmann_json::nlohmann_json
+    Zephyrus
+    GLESv3      # Android GLES 3.x (falls back to GLESv2 context at runtime)
+    EGL
+    android
+    log
+)
+# NOTE: glfw, discord-rpc, glew, curl and minhook are intentionally dropped —
+# they are Win32-only. Discord RPC is stubbed by src/shared/hacks/discord-rpc.
+
+# ------------------------------------------------------------- the mod ------
+add_library(${PROJECT_NAME}-Geode SHARED ${SHARED_SRC} ${GEODE_SRC})
+
+add_subdirectory($ENV{GEODE_SDK} ${CMAKE_CURRENT_BINARY_DIR}/geode)
+add_subdirectory(libs/imgui-cocos)
+
+target_include_directories(${PROJECT_NAME}-Geode PRIVATE libs/imgui-markdown)
+target_link_libraries(${PROJECT_NAME}-Geode ${PROJECT_NAME} imgui-cocos)
+target_compile_definitions(${PROJECT_NAME}-Geode PRIVATE OPENHACK_GEODE=1)
+
+setup_geode_mod(${PROJECT_NAME}-Geode)

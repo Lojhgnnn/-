@@ -1,0 +1,46 @@
+{
+	"geode": "5.11.2",
+	"gd": {
+		"win": "2.207",
+		"android64": "2.2081"
+	},
+	"version": "v2.4.0",
+	"id": "prevter.openhack",
+	"name": "OpenHack",
+	"developer": "Prevter",
+	"description": "A collection of hacks for Geometry Dash (Android port)",
+	"tags": [
+		"Universal",
+		"Gameplay",
+		"Cheats"
+	],
+	"repository": "https://github.com/Prevter/GDOpenHack",
+	"issues": {
+		"info": "Join the Discord server for support",
+		"url": "https://discord.gg/HaHn7RSJ4Q"
+	},
+	"resources": {
+		"sprites": [
+			"screenshot-res.png"
+		],
+		"files": [
+			"resources/fonts/*",
+			"resources/hacks/*",
+			"resources/licenses/*"
+		]
+	},
+	"early-load": true,
+	"api": {
+		"include": [
+			"api/*.hpp"
+		]
+	},
+	"settings": {
+		"legacy-render": {
+			"name": "Use Legacy rendering",
+			"description": "Use OpenGL ES 2.0 instead of ES 3.0 for rendering",
+			"type": "bool",
+			"default": false
+		}
+	}
+}
